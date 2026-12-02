@@ -1,142 +1,120 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, BarChart3, Home, Landmark, Plus, Search, Wallet, X, Repeat2, ListFilter } from 'lucide-react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowDownLeft,ArrowUpRight,CalendarDays,Check,ChevronRight,CreditCard,FileDown,FileUp,HandCoins,History,Home,Landmark,List,Plus,Pencil,Repeat2,Scale,Search,Trash2,Wallet,X} from 'lucide-react';
 
-type Transaction = {
-  id: number;
-  title: string;
-  category: string;
-  date: string;
-  amount: number;
-  type: 'income' | 'expense' | 'transfer';
-  account: string;
-};
+type Acc={id:string;name:string;bank:string;kind:'debit'|'cash'|'credit';opening:number;limit:number};
+type Debt={id:string;name:string;opening:number;rate:number};
+type K='income'|'expense'|'transfer'|'payment'|'adjustment';
+type Tx={id:string;date:string;name:string;category:string;kind:K;amount:number;account:string;to?:string;debt?:string;principal?:number;interest?:number;fee?:number;memo?:string};
+type Plan={id:string;date:string;name:string;amount:number;direction:'in'|'out';repeat:boolean};
+type Budget={id:string;category:string;limit:number};
+type Audit={id:string;at:string;action:string;name:string;detail:string};
+type DB={accounts:Acc[];debts:Debt[];tx:Tx[];plans:Plan[];budgets:Budget[];audit:Audit[]};
+type Page='Обзор'|'Операции'|'Счета'|'План'|'Бюджеты'|'Долги'|'Сверка'|'История';
+type Form=Record<string,string>;
+const KEY='pfm-mini-v4', uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36);
+const day=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const month=(s:string)=>s.slice(0,7), currentMonth=()=>month(day());
+const money=(n:number)=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(Math.abs(n));
+const dateLabel=(s:string)=>new Date(s+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+function seed():DB {
+ const d=day(),p=new Date();p.setMonth(p.getMonth()-1);const prev=new Date(p.getTime()-p.getTimezoneOffset()*60000).toISOString().slice(0,7);
+ return {accounts:[
+ {id:'a1',name:'Основная карта',bank:'Альфа-Банк',kind:'debit',opening:20000,limit:0},
+ {id:'a2',name:'Дебетовая карта',bank:'Т-Банк',kind:'debit',opening:88480,limit:0},
+ {id:'a3',name:'Накопительный',bank:'Сбербанк',kind:'debit',opening:230800,limit:0},
+ {id:'a4',name:'Счёт',bank:'Яндекс Банк',kind:'debit',opening:74890,limit:0},
+ {id:'a5',name:'Кредитная карта',bank:'Альфа-Банк',kind:'credit',opening:38200,limit:150000},
+ {id:'a6',name:'Наличные',bank:'Наличные',kind:'cash',opening:12000,limit:0}],
+ debts:[{id:'d1',name:'Потребительский кредит',opening:700000,rate:18.9}],
+ tx:[
+ {id:'t1',date:d,name:'Зарплата',category:'Работа',kind:'income',amount:185000,account:'a1'},
+ {id:'t2',date:d,name:'Продукты',category:'Продукты',kind:'expense',amount:2840,account:'a2'},
+ {id:'t3',date:d,name:'Такси',category:'Транспорт',kind:'expense',amount:640,account:'a2'},
+ {id:'t4',date:d,name:'На накопительный',category:'Перевод',kind:'transfer',amount:15000,account:'a3',to:'a4'},
+ {id:'t5',date:d,name:'Кэшбэк',category:'Бонусы',kind:'income',amount:1240,account:'a2'},
+ {id:'t6',date:d,name:'Аптека',category:'Здоровье',kind:'expense',amount:1900,account:'a5',memo:'Покупка по кредитной карте'},
+ {id:'t7',date:prev+'-10',name:'Кафе',category:'Кафе',kind:'expense',amount:2350,account:'a2'},
+ {id:'t8',date:prev+'-08',name:'Покупки',category:'Покупки',kind:'expense',amount:7230,account:'a2'},
+ {id:'t9',date:prev+'-05',name:'Зарплата',category:'Работа',kind:'income',amount:165550,account:'a1'},
+ {id:'t10',date:prev+'-03',name:'Коммунальные услуги',category:'Дом',kind:'expense',amount:8960,account:'a1'}],
+ plans:[{id:'p1',date:d.slice(0,8)+'15',name:'Аренда',amount:45000,direction:'out',repeat:true},{id:'p2',date:d.slice(0,8)+'25',name:'Зарплата',amount:185000,direction:'in',repeat:true}],
+ budgets:[{id:'b1',category:'Продукты',limit:25000},{id:'b2',category:'Транспорт',limit:12000},{id:'b3',category:'Дом',limit:55000},{id:'b4',category:'Здоровье',limit:10000}],audit:[]};
+}
+function load():DB{if(typeof window==='undefined')return seed();try{const x=localStorage.getItem(KEY);if(x)return JSON.parse(x) as DB}catch{}return seed()}
+function calculate(db:DB){const a=new Map(db.accounts.map(x=>[x.id,x.opening])),d=new Map(db.debts.map(x=>[x.id,x.opening]));[...db.tx].sort((x,y)=>x.date.localeCompare(y.date)).forEach(t=>{const acc=db.accounts.find(x=>x.id===t.account),n=a.get(t.account)||0;if(t.kind==='income')a.set(t.account,n+t.amount);if(t.kind==='expense')a.set(t.account,n+(acc?.kind==='credit'?t.amount:-t.amount));if(t.kind==='adjustment')a.set(t.account,n+t.amount);if(t.kind==='transfer'){a.set(t.account,n-t.amount);if(t.to)a.set(t.to,(a.get(t.to)||0)+(db.accounts.find(x=>x.id===t.to)?.kind==='credit'?-t.amount:t.amount))}if(t.kind==='payment'){a.set(t.account,n-t.amount);if(t.debt)d.set(t.debt,(d.get(t.debt)||0)-(t.principal||0))}});return{a,d}}
+const incomeOf=(xs:Tx[])=>xs.filter(x=>x.kind==='income').reduce((n,x)=>n+x.amount,0);
+const expenseOf=(xs:Tx[])=>xs.reduce((n,x)=>n+(x.kind==='expense'?x.amount:x.kind==='payment'?(x.interest||0)+(x.fee||0):0),0);
+const kindName=(k:K)=>({income:'Доход',expense:'Расход',transfer:'Перевод',payment:'Погашение долга',adjustment:'Корректировка'}[k]);
+function csvRow(s:string,sep:string){const out:string[]=[];let v='',q=false;for(let i=0;i<s.length;i++){if(s[i]==='"'&&s[i+1]==='"'&&q){v+='"';i++}else if(s[i]==='"')q=!q;else if(s[i]===sep&&!q){out.push(v.trim());v=''}else v+=s[i]}out.push(v.trim());return out}
 
-const initialTransactions: Transaction[] = [
-  { id: 1, title: 'Зарплата', category: 'Работа', date: 'Сегодня', amount: 185000, type: 'income', account: 'Альфа-Банк' },
-  { id: 2, title: 'Продукты', category: 'Покупки', date: 'Сегодня', amount: 2840, type: 'expense', account: 'Т-Банк' },
-  { id: 3, title: 'Такси', category: 'Транспорт', date: 'Вчера', amount: 640, type: 'expense', account: 'Т-Банк' },
-  { id: 4, title: 'На накопительный', category: 'Перевод', date: 'Вчера', amount: 15000, type: 'transfer', account: 'Сбербанк' },
-  { id: 5, title: 'Кэшбэк', category: 'Бонусы', date: '1 дек', amount: 1240, type: 'income', account: 'Т-Банк' },
-];
-
-const accounts = [
-  { bank: 'Альфа-Банк', ending: '4821', balance: 124500, mark: 'А' },
-  { bank: 'Т-Банк', ending: '1093', balance: 86240, mark: 'Т' },
-  { bank: 'Сбербанк', ending: '7750', balance: 215800, mark: 'С' },
-  { bank: 'Яндекс Банк', ending: '3402', balance: 56110, mark: 'Я' },
-];
-
-const money = (value: number) =>
-  new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value);
-
-const tabs = [
-  { id: 'Обзор', icon: Home },
-  { id: 'Операции', icon: Repeat2 },
-  { id: 'Счета', icon: Wallet },
-  { id: 'Бюджет', icon: BarChart3 },
-];
-
-export default function HomePage() {
-  const [transactions, setTransactions] = useState(initialTransactions);
-  const [activeTab, setActiveTab] = useState('Обзор');
-  const [search, setSearch] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [kind, setKind] = useState<'income' | 'expense'>('expense');
-
-  const visibleTransactions = useMemo(
-    () => transactions.filter((item) => `${item.title} ${item.category} ${item.account}`.toLowerCase().includes(search.toLowerCase())),
-    [transactions, search],
-  );
-  const income = transactions.filter((item) => item.type === 'income').reduce((total, item) => total + item.amount, 0);
-  const expenses = transactions.filter((item) => item.type === 'expense').reduce((total, item) => total + item.amount, 0);
-
-  function addTransaction() {
-    if (!title.trim() || !Number(amount)) return;
-    setTransactions([{ id: Date.now(), title: title.trim(), category: kind === 'income' ? 'Доход' : 'Расход', date: 'Сегодня', amount: Number(amount), type: kind, account: 'Наличные' }, ...transactions]);
-    setTitle('');
-    setAmount('');
-    setModalOpen(false);
-  }
-
-  function transactionList(items: Transaction[]) {
-    if (items.length === 0) return <p className="empty">Операций пока нет</p>;
-    return items.map((item) => (
-      <div className="transaction" key={item.id}>
-        <div className={`transactionIcon ${item.type}`}>
-          {item.type === 'income' ? <ArrowDownLeft size={18} /> : item.type === 'transfer' ? <Repeat2 size={17} /> : <ArrowUpRight size={18} />}
-        </div>
-        <div className="transactionInfo">
-          <strong>{item.title}</strong>
-          <span>{item.category} <i>·</i> {item.date}</span>
-        </div>
-        <strong className={`amount ${item.type}`}>{item.type === 'income' ? '+' : item.type === 'expense' ? '−' : ''}{money(item.amount)}</strong>
-        <button className="remove" aria-label="Удалить операцию" onClick={() => setTransactions(transactions.filter((entry) => entry.id !== item.id))}><X size={15} /></button>
-      </div>
-    ));
-  }
-
-  return (
-    <main className="shell">
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="Копилка"><span>₽</span><b>копилка</b></a>
-        <button className="profile" aria-label="Профиль"><span>А</span></button>
-      </header>
-
-      <section className="content">
-        {activeTab === 'Обзор' && <>
-          <div className="greeting"><span>ЛИЧНЫЕ ФИНАНСЫ · ДЕКАБРЬ</span><h1>Ваши деньги</h1></div>
-          <article className="balanceCard">
-            <div className="balanceLabel"><span>Общий баланс</span><span className="liveDot" /></div>
-            <strong>{money(482650)}</strong>
-            <div className="balanceFoot"><span>На 4 счетах</span><span className="balanceChange">+8,4% за месяц</span></div>
-          </article>
-          <div className="monthTotals">
-            <article><span className="metricIcon income"><ArrowDownLeft size={17} /></span><small>Доходы</small><strong>{money(income)}</strong></article>
-            <article><span className="metricIcon expense"><ArrowUpRight size={17} /></span><small>Расходы</small><strong>{money(expenses)}</strong></article>
-          </div>
-          <div className="sectionHeading"><div><h2>Последние операции</h2><p>Движение денег по счетам</p></div><button onClick={() => setActiveTab('Операции')}>Все</button></div>
-          <section className="card transactionCard">{transactionList(transactions.slice(0, 4))}</section>
-          <div className="sectionHeading accountHeading"><div><h2>Счета</h2><p>Все деньги в одном месте</p></div><button onClick={() => setActiveTab('Счета')}>Все</button></div>
-          <section className="card accountSummary"><div className="bankMarks">{accounts.map((account) => <span key={account.bank}>{account.mark}</span>)}</div><b>4 банка</b><span>{money(482650)}</span></section>
-        </>}
-
-        {activeTab === 'Операции' && <>
-          <div className="greeting"><span>ИСТОРИЯ ДВИЖЕНИЙ</span><h1>Операции</h1></div>
-          <label className="search"><Search size={17} /><input placeholder="Найти операцию" value={search} onChange={(event) => setSearch(event.target.value)} /><ListFilter size={17} /></label>
-          <section className="card fullList">{transactionList(visibleTransactions)}</section>
-        </>}
-
-        {activeTab === 'Счета' && <>
-          <div className="greeting"><span>4 СЧЁТА</span><h1>Мои счета</h1></div>
-          <article className="balanceCard compactBalance"><div className="balanceLabel"><span>Всего на счетах</span><Wallet size={18} /></div><strong>{money(482650)}</strong></article>
-          <section className="card accountList">{accounts.map((account) => <div className="accountRow" key={account.bank}><span className="bankMark">{account.mark}</span><div><strong>{account.bank}</strong><small>Счёт ·· {account.ending}</small></div><b>{money(account.balance)}</b></div>)}</section>
-          <button className="outlineAction" onClick={() => setModalOpen(true)}><Plus size={17} /> Добавить счёт</button>
-        </>}
-
-        {activeTab === 'Бюджет' && <>
-          <div className="greeting"><span>ПЛАН НА ДЕКАБРЬ</span><h1>Бюджет</h1></div>
-          <section className="card budgetCard"><div className="budgetIntro"><span className="metricIcon expense"><BarChart3 size={17} /></span><div><small>Расходы за месяц</small><strong>{money(expenses)}</strong></div></div><div className="progressTrack"><span style={{ width: '38%' }} /></div><div className="budgetFoot"><span>Потрачено из 120 000 ₽</span><b>38%</b></div></section>
-          <div className="sectionHeading"><div><h2>По категориям</h2><p>Расходы в этом месяце</p></div></div>
-          <section className="card categoryCard"><div><span>Продукты</span><b>2 840 ₽</b></div><div><span>Транспорт</span><b>640 ₽</b></div></section>
-        </>}
-      </section>
-
-      <nav className="bottomNav" aria-label="Основная навигация">{tabs.map(({ id, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setSearch(''); }} className={activeTab === id ? 'active' : ''}><Icon size={20} /><span>{id}</span></button>)}</nav>
-      <button className="addButton" onClick={() => setModalOpen(true)} aria-label="Добавить операцию"><Plus size={23} /></button>
-
-      {modalOpen && <div className="overlay" onClick={() => setModalOpen(false)}><div className="dialog" onClick={(event) => event.stopPropagation()}>
-        <button className="close" onClick={() => setModalOpen(false)} aria-label="Закрыть"><X size={20} /></button>
-        <span className="dialogEyebrow">НОВАЯ ЗАПИСЬ</span><h2>Добавить операцию</h2>
-        <div className="typeSwitch"><button className={kind === 'expense' ? 'selected' : ''} onClick={() => setKind('expense')}>Расход</button><button className={kind === 'income' ? 'selected' : ''} onClick={() => setKind('income')}>Доход</button></div>
-        <label className="fieldLabel">Название<input autoFocus placeholder="Например, продукты" value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label className="fieldLabel">Сумма, ₽<input type="number" inputMode="decimal" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-        <button className="saveButton" onClick={addTransaction}>Сохранить</button>
-      </div></div>}
-      <p className="demoNote"><Landmark size={13} /> Демо-данные · подключение банков появится позже</p>
-    </main>
-  );
+export default function HomePage(){
+ const [db,setDb]=useState<DB>(seed),[hydrated,setHydrated]=useState(false),[page,setPage]=useState<Page>('Обзор'),[more,setMore]=useState(false),[modal,setModal]=useState(''),[editId,setEditId]=useState(''),[f,setF]=useState<Form>({}),[search,setSearch]=useState(''),[toast,setToast]=useState(''),file=useRef<HTMLInputElement>(null);
+ useEffect(()=>{try{const raw=localStorage.getItem(KEY);if(raw)setDb(JSON.parse(raw) as DB)}catch{}setHydrated(true)},[]);useEffect(()=>{if(hydrated)localStorage.setItem(KEY,JSON.stringify(db))},[db,hydrated]);
+ useEffect(()=>{const w=window as Window&{Telegram?:{WebApp?:{ready:()=>void;expand:()=>void}}};w.Telegram?.WebApp?.ready();w.Telegram?.WebApp?.expand()},[]);
+ const ledger=useMemo(()=>calculate(db),[db]),txMonth=db.tx.filter(t=>month(t.date)===currentMonth()),income=incomeOf(txMonth),expenses=expenseOf(txMonth),cash=db.accounts.filter(a=>a.kind!=='credit').reduce((n,a)=>n+(ledger.a.get(a.id)||0),0),liabilities=db.accounts.filter(a=>a.kind==='credit').reduce((n,a)=>n+(ledger.a.get(a.id)||0),0)+db.debts.reduce((n,d)=>n+(ledger.d.get(d.id)||0),0);
+ const rows=useMemo(()=>db.tx.filter(t=>(t.name+t.category+(db.accounts.find(a=>a.id===t.account)?.bank||'')).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date)),[db,search]);
+ const pm=new Date();pm.setMonth(pm.getMonth()-1);const prevKey=pm.toISOString().slice(0,7),prevTx=db.tx.filter(t=>month(t.date)===prevKey),prevIncome=incomeOf(prevTx),prevExpense=expenseOf(prevTx);
+ const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),3200)};
+ const update=(patch:Partial<DB>,action:string,name:string,detail:string)=>setDb(old=>({...old,...patch,audit:[{id:uid(),at:new Date().toISOString(),action,name,detail},...old.audit].slice(0,500)}));
+ const set=(k:string,v:string)=>setF(old=>({...old,[k]:v}));
+ const accLabel=(key:string)=>{const a=db.accounts.find(x=>x.id===key);return a?a.bank+' · '+a.name:''};
+ const openTx=(type:K='expense',tx?:Tx,debt?:string)=>{setEditId(tx?.id||'');setF(tx?{type:tx.kind,name:tx.name,category:tx.category,date:tx.date,amount:String(tx.amount),account:tx.account,to:tx.to||'',debt:tx.debt||'',principal:String(tx.principal||''),interest:String(tx.interest||''),fee:String(tx.fee||''),memo:tx.memo||''}:{type,name:'',category:type==='income'?'Доход':type==='transfer'?'Перевод':type==='payment'?'Погашение кредита':type==='adjustment'?'Корректировка':'Покупки',date:day(),amount:'',account:db.accounts.find(a=>a.kind!=='credit')?.id||'',to:'',debt:debt||db.debts[0]?.id||'',principal:'',interest:'',fee:'',memo:''});setModal('tx')};
+ const saveTx=()=>{const n=Number(f.amount);if(!f.name?.trim()||!n||!f.account){notify('Заполни название, счёт и сумму');return}if(f.type==='transfer'&&(!f.to||f.to===f.account)){notify('Выбери другой счёт для перевода');return}if(f.type==='payment'&&(!f.debt||!Number(f.principal)||Math.abs(Number(f.principal)+Number(f.interest||0)+Number(f.fee||0)-n)>.01)){notify('Сумма должна равняться телу, процентам и комиссии');return}const tx:Tx={id:editId||uid(),date:f.date||day(),name:f.name.trim(),category:f.category||'Без категории',kind:f.type as K,amount:f.type==='adjustment'?n:Math.abs(n),account:f.account,to:f.type==='transfer'?f.to:undefined,debt:f.type==='payment'?f.debt:undefined,principal:f.type==='payment'?Number(f.principal):undefined,interest:f.type==='payment'?Number(f.interest||0):undefined,fee:f.type==='payment'?Number(f.fee||0):undefined,memo:f.memo?.trim()||undefined};const old=db.tx.find(x=>x.id===editId),next=editId?db.tx.map(x=>x.id===editId?tx:x):[tx,...db.tx];update({tx:next},editId?'Операция изменена':'Операция добавлена',tx.name,old?'Было '+money(old.amount)+'; стало '+money(tx.amount):kindName(tx.kind)+' · '+money(tx.amount)+' · '+dateLabel(tx.date));setModal('');notify('Операция сохранена')};
+ const deleteTx=(t:Tx)=>{if(!window.confirm('Удалить «'+t.name+'»? Балансы будут пересчитаны, действие сохранится в истории.'))return;update({tx:db.tx.filter(x=>x.id!==t.id)},'Операция удалена',t.name,'Удалена операция на '+money(t.amount))};
+ const addAccount=()=>{if(!f.bank?.trim()||!f.name?.trim()){notify('Заполни банк и название счёта');return}const a:Acc={id:uid(),bank:f.bank,name:f.name,kind:(f.kind||'debit') as Acc['kind'],opening:Number(f.opening||0),limit:Number(f.limit||0)};update({accounts:[...db.accounts,a]},'Счёт добавлен',a.name,a.bank+' · остаток '+money(a.opening));setModal('')};
+ const addDebt=()=>{if(!f.name?.trim()||Number(f.opening)<=0){notify('Укажи название и остаток долга');return}const d:Debt={id:uid(),name:f.name,opening:Number(f.opening),rate:Number(f.rate||0)};update({debts:[...db.debts,d]},'Долг добавлен',d.name,'Остаток '+money(d.opening)+' · '+d.rate+'%');setModal('')};
+ const addPlan=()=>{if(!f.name?.trim()||Number(f.amount)<=0){notify('Укажи название и сумму');return}const p={id:uid(),date:f.date||day(),name:f.name,amount:Number(f.amount),direction:(f.direction||'out') as 'in'|'out',repeat:f.repeat==='yes'};update({plans:[p,...db.plans]},'Платёж запланирован',p.name,(p.direction==='in'?'+':'−')+money(p.amount)+' · '+dateLabel(p.date));setModal('')};
+ const addBudget=()=>{if(!f.category?.trim()||Number(f.limit)<=0){notify('Укажи категорию и лимит');return}const old=db.budgets.find(b=>b.category.toLowerCase()===f.category.toLowerCase()),budgets=old?db.budgets.map(b=>b.id===old.id?{...b,limit:Number(f.limit)}:b):[...db.budgets,{id:uid(),category:f.category,limit:Number(f.limit)}];update({budgets},old?'Лимит изменён':'Лимит добавлен',f.category,'Лимит '+money(Number(f.limit))+' в месяц');setModal('')};
+ const reconcile=()=>{const a=db.accounts.find(x=>x.id===f.account);if(!a||f.actual==='')return;const old=ledger.a.get(a.id)||0,diff=Number(f.actual)-old;if(!diff){notify('Баланс уже совпадает');setModal('');return}const t:Tx={id:uid(),date:day(),name:'Корректировка баланса',category:'Сверка',kind:'adjustment',amount:diff,account:a.id,memo:'Ручная сверка фактического остатка'};update({tx:[t,...db.tx]},'Баланс скорректирован',a.name,'Расчётный '+money(old)+' → фактический '+money(Number(f.actual))+'; разница '+(diff>0?'+':'−')+money(diff));setModal('');notify('Корректировка сохранена в истории')};
+ const importCSV=async(fileObj?:File)=>{if(!fileObj)return;const lines=(await fileObj.text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);if(lines.length<2){notify('В файле нет операций');return}const sep=lines[0].includes(';')?';':',',headers=csvRow(lines[0],sep).map(x=>x.toLowerCase());const col=(...terms:string[])=>headers.findIndex(h=>terms.some(t=>h.includes(t))),di=col('date','дата'),ni=col('description','описание','назначение','операция'),ai=col('amount','сумма'),ci=col('category','категория'),ac=col('account','счёт','счет');if(di<0||ni<0||ai<0){notify('Нужны столбцы дата, описание, сумма');return}const added:Tx[]=[];let dup=0;for(const line of lines.slice(1)){const c=csvRow(line,sep),raw=c[di]||'',p=raw.split(/[.\-/]/),date=p.length===3&&p[0].length<=2?p[2]+'-'+p[1].padStart(2,'0')+'-'+p[0].padStart(2,'0'):raw.slice(0,10),value=Number((c[ai]||'').replace(/[ ₽\u00a0]/g,'').replace(',','.')),name=c[ni]?.trim();if(!date||!name||!value)continue;const account=db.accounts.find(a=>ac>=0&&(a.name+a.bank).toLowerCase().includes((c[ac]||'').toLowerCase()))||db.accounts.find(a=>a.kind!=='credit');if(!account)continue;const t:Tx={id:uid(),date,name,category:ci>=0?c[ci]||'Импорт':'Импорт',kind:value>0?'income':'expense',amount:Math.abs(value),account:account.id,memo:'Импорт '+fileObj.name};if([...db.tx,...added].some(x=>x.date===date&&x.name.toLowerCase()===name.toLowerCase()&&x.amount===t.amount&&x.account===t.account)){dup++;continue}added.push(t)}if(added.length)update({tx:[...added,...db.tx]},'Выписка импортирована',fileObj.name,'Добавлено '+added.length+'; дублей пропущено '+dup);notify('Импортировано '+added.length+'; повторов пропущено '+dup);if(file.current)file.current.value=''};
+ const exportCSV=()=>{const data=[['date','description','type','category','amount','account','transfer_to'],...db.tx.map(t=>[t.date,t.name,t.kind,t.category,String(t.amount),accLabel(t.account),accLabel(t.to||'')])],blob=new Blob(['\uFEFF'+data.map(r=>r.map(x=>'"'+x.replaceAll('"','""')+'"').join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pfm-transactions.csv';a.click();URL.revokeObjectURL(a.href)};
+ const remove=(kind:string,key:string,name:string)=>{if(kind==='account'&&db.tx.some(t=>t.account===key||t.to===key)){notify('Счёт связан с операциями, он останется для истории');return}if(kind==='debt'&&db.tx.some(t=>t.debt===key)){notify('По долгу есть платежи, оставь его для истории');return}if(kind==='plan')update({plans:db.plans.filter(x=>x.id!==key)},'План удалён',name,'Запись удалена');if(kind==='budget')update({budgets:db.budgets.filter(x=>x.id!==key)},'Лимит удалён',name,'Запись удалена');if(kind==='account')update({accounts:db.accounts.filter(x=>x.id!==key)},'Счёт удалён',name,'Запись удалена');if(kind==='debt')update({debts:db.debts.filter(x=>x.id!==key)},'Долг удалён',name,'Запись удалена')};
+ const go=(p:Page)=>{setPage(p);setMore(false);setSearch('')};
+ const accountText=(a:Acc)=>a.bank+' · '+a.name;
+ const row=(t:Tx)=><div className="pf-row" key={t.id}><div className={'pf-ico '+t.kind}>{t.kind==='income'?<ArrowDownLeft size={17}/>:t.kind==='transfer'?<Repeat2 size={17}/>:t.kind==='payment'?<HandCoins size={17}/>:t.kind==='adjustment'?<Scale size={17}/>:<ArrowUpRight size={17}/>}</div><div className="pf-txt"><b>{t.name}</b><small>{t.category} · {dateLabel(t.date)} · {accountText(db.accounts.find(a=>a.id===t.account)||{id:'',name:'',bank:'Счёт',kind:'debit',opening:0,limit:0})}</small></div><b className={'pf-sum '+(t.kind==='income'||(t.kind==='adjustment'&&t.amount>0)?'in':'')}>{t.kind==='income'?'+':t.kind==='expense'||t.kind==='payment'?'−':t.kind==='adjustment'?(t.amount>0?'+':'−'):''}{money(t.amount)}</b><button className="mini" onClick={()=>openTx(t.kind,t)} aria-label="Изменить"><Pencil size={14}/></button><button className="mini danger" onClick={()=>deleteTx(t)} aria-label="Удалить"><Trash2 size={14}/></button></div>;
+ const bars=(kind:'income'|'expense')=>Array.from({length:8},(_,i)=>{const maxDay=new Date().getDate(),from=Math.floor(i*maxDay/8)+1,to=Math.floor((i+1)*maxDay/8)+1,n=txMonth.filter(t=>{const dn=Number(t.date.slice(8,10));return dn>=from&&dn<to&&(kind==='income'?t.kind==='income':t.kind==='expense'||t.kind==='payment')}).reduce((s,t)=>s+(kind==='income'?t.amount:t.kind==='expense'?t.amount:(t.interest||0)+(t.fee||0)),0),max=Math.max(...txMonth.map(t=>t.amount),1);return <i key={i} style={{height:Math.max(4,n/max*26)+'px'}}/>});
+ const percent=(n:number,old:number)=>old?((n-old>0?'+':'')+Math.round((n-old)/old*100)+'%'):n?'Новое':'0%';
+ const title=(eyebrow:string,name:string,action?:any)=><div className="pageTitle"><div><span>{eyebrow}</span><h1>{name}</h1></div>{action}</div>;
+ const field=(name:string,key:string,type='text',placeholder='')=><label className="fieldLabel">{name}<input type={type} placeholder={placeholder} value={f[key]||''} onChange={e=>set(key,e.target.value)}/></label>;
+ const select=(name:string,key:string,options:[string,string][]) => <label className="fieldLabel">{name}<select value={f[key]||''} onChange={e=>set(key,e.target.value)}>{options.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>;
+ const txModal=()=> <><span className="dialogEyebrow">{editId?'ИЗМЕНИТЬ':'НОВАЯ ОПЕРАЦИЯ'}</span><h2>{editId?'Редактировать операцию':'Записать движение'}</h2>{select('Тип','type',[['expense','Расход'],['income','Доход'],['transfer','Перевод между своими счетами'],['payment','Погашение кредита'],['adjustment','Корректировка баланса']])}<div className="formGrid">{field('Название','name')}{field('Категория','category')}</div>{field('Дата','date','date')}{field(f.type==='adjustment'?'Изменение (+ или −), ₽':'Сумма, ₽','amount','number','0')}{select(f.type==='transfer'?'Списать со счёта':'Счёт','account',db.accounts.filter(a=>f.type!=='payment'||a.kind!=='credit').map(a=>[a.id,accountText(a)]))}{f.type==='transfer'&&select('Зачислить на','to',db.accounts.filter(a=>a.id!==f.account).map(a=>[a.id,accountText(a)]))}{f.type==='payment'&&<>{select('Долг','debt',db.debts.map(d=>[d.id,d.name]))}<div className="formGrid">{field('Тело долга','principal','number','0')}{field('Проценты','interest','number','0')}{field('Комиссия','fee','number','0')}</div><small className="hint">Сумма платежа должна совпасть с телом, процентами и комиссией.</small></>}{field('Комментарий','memo')}<button className="saveButton" onClick={saveTx}>{editId?'Сохранить изменения':'Сохранить операцию'}</button></>;
+;
+ const modalForm=()=>{
+  if(modal==='tx')return txModal();
+  if(modal==='account')return <><span className="dialogEyebrow">НОВЫЙ СЧЁТ</span><h2>Добавить счёт</h2>{field('Банк или место хранения','bank','text','Например, Сбербанк')}{field('Название счёта','name','text','Например, Накопительный')}{select('Тип','kind',[['debit','Дебетовый счёт'],['cash','Наличные'],['credit','Кредитная карта']])}{field(f.kind==='credit'?'Текущий долг, ₽':'Начальный остаток, ₽','opening','number','0')}{f.kind==='credit'&&field('Кредитный лимит, ₽','limit','number','0')}<button className="saveButton" onClick={addAccount}>Добавить счёт</button></>;
+  if(modal==='debt')return <><span className="dialogEyebrow">НОВЫЙ ДОЛГ</span><h2>Добавить кредит или заём</h2>{field('Название','name')}{field('Остаток основного долга, ₽','opening','number','0')}{field('Ставка годовых, %','rate','number','0')}<button className="saveButton" onClick={addDebt}>Добавить долг</button></>;
+  if(modal==='plan')return <><span className="dialogEyebrow">CASH FLOW</span><h2>Запланировать движение</h2>{field('Название','name')}{field('Категория','category')}{field('Дата','date','date')}{field('Сумма, ₽','amount','number','0')}{select('Направление','direction',[['out','Будущий расход'],['in','Будущий доход']])}<label className="checkField"><input type="checkbox" checked={f.repeat==='yes'} onChange={e=>set('repeat',e.target.checked?'yes':'no')}/> Повторяется каждый месяц</label><button className="saveButton" onClick={addPlan}>Добавить в план</button></>;
+  if(modal==='budget')return <><span className="dialogEyebrow">МЕСЯЧНЫЙ ЛИМИТ</span><h2>{db.budgets.some(x=>x.category===f.category)?'Изменить лимит':'Новый бюджет'}</h2>{field('Категория','category','text','Например, Кафе')}{field('Лимит, ₽','limit','number','0')}<button className="saveButton" onClick={addBudget}>Сохранить лимит</button></>;
+  if(modal==='reconcile')return <><span className="dialogEyebrow">СВЕРКА ОСТАТКА</span><h2>Фактический баланс</h2>{select('Счёт','account',db.accounts.map(a=>[a.id,accountText(a)]))}<p className="hint">По журналу: <b>{money(ledger.a.get(f.account)||0)}</b>. Несовпадение запишется как отдельная корректировка.</p>{field('Фактический остаток, ₽','actual','number','0')}<button className="saveButton" onClick={reconcile}>Сверить и записать</button></>;
+  return null
+ };
+ const navButton=(p:Page,Icon:any)=><button key={p} className={page===p?'on':''} onClick={()=>go(p)}><Icon size={19}/><span>{p}</span></button>;
+ const empty=<p className="empty">Пока записей нет</p>;
+ return <main className="shell">
+  <header className="topbar"><a className="brand" href="#" onClick={e=>{e.preventDefault();go('Обзор')}}><span>₽</span><b>копилка</b></a><button className="profile" onClick={()=>notify('Демо-профиль')}>А</button></header>
+  <section className="content">
+  {page==='Обзор'&&<><div className="greeting"><span>ЛИЧНЫЕ ФИНАНСЫ · {new Date().toLocaleDateString('ru-RU',{month:'long'}).toUpperCase()}</span><h1>Ваши деньги</h1></div>
+   <article className="balanceCard"><div className="balanceLabel"><span>На счетах</span><span className="liveDot"/></div><strong>{money(cash)}</strong><div className="balanceFoot"><span>{db.accounts.filter(a=>a.kind!=='credit').length} активных счетов</span><span className="balanceChange">Долги {money(liabilities)}</span></div></article>
+   <div className="monthTotals"><article><div className="metricIcon income"><ArrowDownLeft size={17}/></div><small>Доходы за месяц</small><strong>{money(income)}</strong><div className="dynamics"><span className={income>=prevIncome?'better':'worse'}>{income>=prevIncome?'↗ ':'↘ '}{percent(income,prevIncome)} к прошлому месяцу</span><div className="miniChart">{bars('income')}</div></div></article><article><div className="metricIcon expense"><ArrowUpRight size={17}/></div><small>Расходы за месяц</small><strong>{money(expenses)}</strong><div className="dynamics"><span className={expenses<=prevExpense?'better':'worse'}>{expenses<=prevExpense?'↓ ':'↑ '}{percent(expenses,prevExpense)} к прошлому месяцу</span><div className="miniChart expenseBars">{bars('expense')}</div></div></article></div>
+   <div className="sectionHeading"><div><h2>Последние операции</h2><p>{txMonth.length} за {new Date().toLocaleDateString('ru-RU',{month:'long'})}</p></div><button onClick={()=>go('Операции')}>Все</button></div><section className="card">{[...txMonth].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(row)}{txMonth.length===0&&empty}</section>
+   <div className="sectionHeading"><div><h2>План на ближайшее время</h2><p>Ожидаемые движения</p></div><button onClick={()=>go('План')}>План</button></div><section className="card compactList">{db.plans.slice(0,2).map(p=><div className="simpleRow" key={p.id}><span>{p.name} · {dateLabel(p.date)}</span><b className={p.direction==='in'?'green':''}>{p.direction==='in'?'+':'−'}{money(p.amount)}</b></div>)}</section>
+  </>}
+  {page==='Операции'&&<>{title('ЖУРНАЛ ДВИЖЕНИЙ','Операции')}<div className="toolbar"><label className="search"><Search size={17}/><input placeholder="Найти операцию" value={search} onChange={e=>setSearch(e.target.value)}/></label><button className="softButton" onClick={()=>file.current?.click()}><FileUp size={16}/> Импорт</button><button className="softButton" onClick={exportCSV}><FileDown size={16}/></button></div><section className="card">{rows.map(row)}{rows.length===0&&empty}</section><p className="hint">Переводы между своими счетами исключены из доходов и расходов. Корректировки остатков записываются отдельно.</p></>}
+  {page==='Счета'&&<>{title('БАНКОВСКИЕ И НАЛИЧНЫЕ СЧЕТА','Мои счета',<button className="redButton" onClick={()=>{setF({kind:'debit',opening:'0',limit:'0'});setModal('account')}}><Plus size={16}/> Счёт</button>)}<section className="card accountCards">{db.accounts.map(a=>{const bal=ledger.a.get(a.id)||0;return <article className="accountCard" key={a.id}><span className={'bankMark '+(a.kind==='credit'?'credit':'')}>{a.kind==='credit'?<CreditCard size={17}/>:<Landmark size={17}/>}</span><div className="accountName"><b>{a.name}</b><small>{a.bank} · {a.kind==='credit'?'кредитная карта':a.kind==='cash'?'наличные':'дебетовый счёт'}</small></div><div className="accountBalance"><b>{money(bal)}</b><small>{a.kind==='credit'?'Текущий долг':'Расчётный остаток'}</small></div><button className="mini" onClick={()=>{setF({account:a.id,actual:String(bal)});setModal('reconcile')}} aria-label="Сверить"><Scale size={15}/></button></article>})}</section><button className="outlineAction" onClick={()=>go('Сверка')}><Scale size={16}/> Сверить остатки</button><p className="hint">Импортируй выписку в CSV. Пароли, PIN, CVV и коды подтверждения не сохраняются.</p></>}
+  {page==='План'&&<>{title('ПРОГНОЗ ДЕНЕЖНОГО ПОТОКА','Cash Flow',<button className="redButton" onClick={()=>{setF({date:day(),direction:'out',repeat:'no'});setModal('plan')}}><Plus size={16}/> План</button>)}<article className="card forecast"><small>Ожидаемый остаток после запланированных движений</small><strong>{money(cash+db.plans.filter(p=>p.direction==='in').reduce((n,p)=>n+p.amount,0)-db.plans.filter(p=>p.direction==='out').reduce((n,p)=>n+p.amount,0))}</strong><span>Расчёт: остатки сейчас + будущие поступления − платежи</span></article><section className="card">{[...db.plans].sort((a,b)=>a.date.localeCompare(b.date)).map(p=><div className="pf-row" key={p.id}><div className="pf-ico"><CalendarDays size={17}/></div><div className="pf-txt"><b>{p.name}{p.repeat?' · ежемесячно':''}</b><small>{dateLabel(p.date)}</small></div><b className={'pf-sum '+(p.direction==='in'?'in':'')}>{p.direction==='in'?'+':'−'}{money(p.amount)}</b><button className="mini danger" onClick={()=>remove('plan',p.id,p.name)}><Trash2 size={14}/></button></div>)}{db.plans.length===0&&empty}</section></>}
+  {page==='Бюджеты'&&<>{title('МЕСЯЧНЫЕ ЛИМИТЫ','Бюджеты',<button className="redButton" onClick={()=>{setF({category:'',limit:''});setModal('budget')}}><Plus size={16}/> Лимит</button>)}<section className="card">{db.budgets.map(b=>{const spent=txMonth.filter(t=>t.kind==='expense'&&t.category.toLowerCase()===b.category.toLowerCase()).reduce((n,t)=>n+t.amount,0),ratio=Math.min(100,spent/b.limit*100);return <div className="budgetRow" key={b.id}><div className="simpleRow"><b>{b.category}</b><span>{money(spent)} / {money(b.limit)}</span><button className="mini" onClick={()=>{setF({category:b.category,limit:String(b.limit)});setModal('budget')}}><Pencil size={14}/></button><button className="mini danger" onClick={()=>remove('budget',b.id,b.category)}><Trash2 size={14}/></button></div><div className="progressTrack"><i style={{width:ratio+'%'}}/></div></div>})}{db.budgets.length===0&&empty}</section></>}
+  {page==='Долги'&&<>{title('КРЕДИТЫ И КРЕДИТНЫЕ КАРТЫ','Долги',<button className="redButton" onClick={()=>{setF({name:'',opening:'',rate:'0'});setModal('debt')}}><Plus size={16}/> Долг</button>)}<section className="card">{db.debts.map(d=><div className="debtRow" key={d.id}><div className="pf-ico payment"><HandCoins size={17}/></div><div className="pf-txt"><b>{d.name}</b><small>Остаток · ставка {d.rate}%</small></div><b>{money(ledger.d.get(d.id)||0)}</b><button className="softButton" onClick={()=>openTx('payment',undefined,d.id)}>Платёж</button><button className="mini danger" onClick={()=>remove('debt',d.id,d.name)}><Trash2 size={14}/></button></div>)}{db.accounts.filter(a=>a.kind==='credit').map(a=><div className="debtRow" key={a.id}><div className="pf-ico expense"><CreditCard size={17}/></div><div className="pf-txt"><b>{a.bank} · {a.name}</b><small>Кредитная карта · лимит {money(a.limit)}</small></div><b>{money(ledger.a.get(a.id)||0)}</b><button className="softButton" onClick={()=>{setEditId('');setF({type:'transfer',name:'Погашение карты',category:'Перевод',date:day(),amount:'',account:db.accounts.find(x=>x.kind!=='credit')?.id||'',to:a.id});setModal('tx')}}>Погасить</button></div>)}{db.debts.length===0&&empty}</section><article className="hintCard">Погашение основного долга не считается расходом. Проценты и комиссия отражаются в расходах, переводы на кредитную карту — нет.</article></>}
+  {page==='Сверка'&&<>{title('РАСЧЁТНЫЙ И ФАКТИЧЕСКИЙ ОСТАТОК','Сверка счетов')}<section className="card">{db.accounts.map(a=><div className="reconcileRow" key={a.id}><div><b>{a.bank} · {a.name}</b><small>По журналу: {money(ledger.a.get(a.id)||0)}</small></div><button className="softButton" onClick={()=>{setF({account:a.id,actual:String(ledger.a.get(a.id)||0)});setModal('reconcile')}}>Сверить</button></div>)}</section><article className="hintCard">Разница создаёт отдельную операцию корректировки и попадает в историю изменений.</article></>}
+  {page==='История'&&<>{title('ЖУРНАЛ ИЗМЕНЕНИЙ','История')}<section className="card historyList">{db.audit.map(a=><div className="historyRow" key={a.id}><span className="historyDot"/><div><b>{a.action} · {a.name}</b><small>{new Date(a.at).toLocaleString('ru-RU')} · {a.detail}</small></div></div>)}{db.audit.length===0&&empty}</section></>}
+  </section>
+  <nav className="bottomNav">{navButton('Обзор',Home)}{navButton('Операции',Repeat2)}{navButton('Счета',Wallet)}<button className={more?'on':''} onClick={()=>setMore(!more)}><List size={19}/><span>Ещё</span></button></nav>
+  {more&&<div className="moreMenu">{(['План','Бюджеты','Долги','Сверка','История'] as Page[]).map(x=><button key={x} onClick={()=>go(x)}>{x}<ChevronRight size={15}/></button>)}</div>}
+  <button className="addButton" onClick={()=>openTx('expense')} aria-label="Добавить операцию"><Plus size={23}/></button>
+  <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={e=>{void importCSV(e.target.files?.[0])}}/>
+  <p className="demoNote"><Landmark size={13}/> Демо-режим · данные хранятся в этом браузере</p>
+  {toast&&<div className="toast"><Check size={16}/>{toast}</div>}
+  {modal&&<div className="overlay" onClick={()=>setModal('')}><div className="dialog" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setModal('')}><X size={20}/></button>{modalForm()}</div></div>}
+ </main>
 }
