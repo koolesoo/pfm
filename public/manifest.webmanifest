@@ -1,0 +1,12 @@
+{
+  "name": "Копилка — личные финансы",
+  "short_name": "Копилка",
+  "start_url": "/pfm/",
+  "scope": "/pfm/",
+  "display": "standalone",
+  "background_color": "#ebebeb",
+  "theme_color": "#ef3124",
+  "icons": [
+    { "src": "/pfm/k-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

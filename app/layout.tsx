@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from 'next';
 export const metadata: Metadata = {
   title: 'Копилка — личные финансы',
   description: 'Личные финансы и счета в одном месте',
+  icons: { icon: '/pfm/k-icon.svg', shortcut: '/pfm/k-icon.svg', apple: '/pfm/k-icon.svg' },
+  manifest: '/pfm/manifest.webmanifest',
 };
 export const viewport: Viewport = {
   width: 'device-width',
@@ -13,5 +15,6 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="ru"><body>{children}<script src="https://telegram.org/js/telegram-web-app.js"></script></body></html>;
+  return <html lang="ru"><body>{children}</body></html>;
 }
+
