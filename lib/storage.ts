@@ -1,11 +1,12 @@
 const DB_NAME = 'pfm-browser-db';
-const DB_VERSION = 2;
-const ENTITY_STORES = ['accounts', 'debts', 'transactions', 'plans', 'budgets', 'audit', 'salary'] as const;
+const DB_VERSION = 3;
+const ENTITY_STORES = ['accounts', 'debts', 'personalDebts', 'transactions', 'plans', 'budgets', 'audit', 'salary'] as const;
 const LEGACY_KEY = 'pfm-mini-v4';
 
 type PersistedShape = {
   accounts: unknown[];
   debts: unknown[];
+  personalDebts: unknown[];
   tx: unknown[];
   plans: unknown[];
   budgets: unknown[];
@@ -57,6 +58,7 @@ export async function saveDatabase<T extends PersistedShape>(data: T): Promise<v
   const stores: Record<(typeof ENTITY_STORES)[number], keyof T> = {
     accounts: 'accounts',
     debts: 'debts',
+    personalDebts: 'personalDebts',
     transactions: 'tx',
     plans: 'plans',
     budgets: 'budgets',
@@ -102,11 +104,12 @@ export async function loadDatabase<T extends PersistedShape>(fallback: T): Promi
     ...fallback,
     accounts: values[0],
     debts: values[1],
-    tx: values[2],
-    plans: values[3],
-    budgets: values[4],
-    audit: values[5],
-    salary: values[6] || [],
+    personalDebts: values[2] || [],
+    tx: values[3],
+    plans: values[4],
+    budgets: values[5],
+    audit: values[6],
+    salary: values[7] || [],
   } as T;
 }
 
