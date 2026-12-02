@@ -1,26 +1,142 @@
 'use client';
-import {useMemo,useState} from 'react';
-import {ArrowDownLeft,ArrowUpRight,Landmark,Plus,Wallet,Search,X,Menu} from 'lucide-react';
-type T={id:number;title:string;category:string;when:string;amount:number;type:'income'|'expense'|'transfer';account:string};
-const initial:T[]=[
-{id:1,title:'Зарплата',category:'Работа',when:'Сегодня',amount:185000,type:'income',account:'Альфа-Банк'},
-{id:2,title:'Продукты',category:'Покупки',when:'Сегодня',amount:2840,type:'expense',account:'Т-Банк'},
-{id:3,title:'Такси',category:'Транспорт',when:'Вчера',amount:640,type:'expense',account:'Т-Банк'},
-{id:4,title:'Перевод на накопительный',category:'Между своими счетами',when:'Вчера',amount:15000,type:'transfer',account:'Сбербанк'},
-{id:5,title:'Кэшбэк',category:'Бонусы',when:'1 дек',amount:1240,type:'income',account:'Т-Банк'}];
-const rub=(n:number)=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(n);
-export default function Home(){
-const [rows,setRows]=useState(initial),[search,setSearch]=useState(''),[modal,setModal]=useState(false),[name,setName]=useState(''),[sum,setSum]=useState(''),[type,setType]=useState<'income'|'expense'>('expense'),[section,setSection]=useState('Обзор');
-const list=useMemo(()=>rows.filter(x=>(x.title+x.category+x.account).toLowerCase().includes(search.toLowerCase())),[rows,search]);
-const income=rows.filter(x=>x.type==='income').reduce((a,x)=>a+x.amount,0),expense=rows.filter(x=>x.type==='expense').reduce((a,x)=>a+x.amount,0);
-function add(){if(!name||!Number(sum))return;setRows([{id:Date.now(),title:name,category:type==='income'?'Доход':'Расход',when:'Сегодня',amount:Number(sum),type,account:'Наличные'},...rows]);setName('');setSum('');setModal(false)}
-return <main className="app"><aside className="sidebar"><div className="logo"><span>₽</span> копилка<i>.</i></div><div className="user"><div className="avatar">А</div><div><b>Александр</b><small>Личный аккаунт</small></div></div><small className="label">МЕНЮ</small>{['Обзор','Операции','Счета','Планирование','Бюджеты'].map((n,i)=><button key={n} className={'nav '+(section===n?'selected':'')} onClick={()=>setSection(n)}><span>{['▦','⇄','▤','◷','◎'][i]}</span>{n}</button>)}<div className="sideTip"><b>✦ Финансы под контролем</b><small>Каждый шаг приближает к цели.</small></div><button className="nav settings">⚙ Настройки</button></aside>
-<section className="main"><header><div><small className="date">ПОНЕДЕЛЬНИК, 2 ДЕКАБРЯ</small><h1>Добрый день, Александр <span>✦</span></h1><p>Вот что происходит с вашими финансами.</p></div><button className="primary" onClick={()=>setModal(true)}><Plus size={17}/> Добавить операцию</button></header>
-<div className="cards"><article className="total"><small>Общий баланс <span className="round">◉</span></small><strong>{rub(482650)}</strong><p><b>↗ 8,4%</b> к прошлому месяцу</p><div className="spark">{[28,54,38,77,50,64,42,90,58,75,47,83].map((x,i)=><i key={i} style={{height:x+'%'}}/>)}</div></article>
-<article><small>Доходы за месяц <span className="round green"><ArrowDownLeft size={17}/></span></small><strong>{rub(income)}</strong><p className="trend">↗ 12,5% <em>к ноябрю</em></p><div className="bars">{[30,50,40,65,48,72,52,88,60,78,56,95].map((x,i)=><i key={i} style={{height:x+'%'}}/>)}</div></article>
-<article><small>Расходы за месяц <span className="round coral"><ArrowUpRight size={17}/></span></small><strong>{rub(expense)}</strong><p className="trend down">↓ 4,2% <em>к ноябрю</em></p><div className="bars warm">{[68,48,74,55,80,61,73,45,89,59,68,77].map((x,i)=><i key={i} style={{height:x+'%'}}/>)}</div></article></div>
-<div className="columns"><article className="panel"><div className="panelHead"><div><h2>{section==='Обзор'?'Последние операции':section}</h2><p>Ваши недавние движения</p></div><button className="link" onClick={()=>setSection('Операции')}>Все операции →</button></div><label className="search"><Search size={16}/><input placeholder="Найти операцию" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-{list.map(x=><div className="transaction" key={x.id}><div className={'txIcon '+x.type}>{x.type==='income'?'↙':x.type==='transfer'?'⇄':'⌂'}</div><div className="txText"><b>{x.title}</b><small>{x.category} · {x.when}</small></div><b className={x.type==='income'?'positive':''}>{x.type==='income'?'+':x.type==='expense'?'−':''}{rub(x.amount)}</b><button className="delete" onClick={()=>setRows(rows.filter(y=>y.id!==x.id))} aria-label="Удалить операцию"><X size={15}/></button></div>)}</article>
-<article className="panel accounts"><div className="panelHead"><div><h2>Мои счета</h2><p>Подключено 4 счета</p></div><button className="link">···</button></div>{[['А','Альфа-Банк','•• 4821','124 500 ₽','red'],['Т','Т-Банк','•• 1093','86 240 ₽','yellow'],['С','Сбербанк','•• 7750','215 800 ₽','green'],['Я','Яндекс Банк','•• 3402','56 110 ₽','black']].map(([l,n,e,b,c])=><div className="account" key={n}><div className={'bank '+c}>{l}</div><div className="bankName"><b>{n}</b><small>{e}</small></div><strong>{b}</strong></div>)}<button className="connect"><Plus size={15}/> Подключить счёт</button></article></div>
-<footer><span><Landmark size={14}/> Демо-режим · данные хранятся в этом браузере</span><span>Всё под контролем <b>●</b></span></footer></section>
-{modal&&<div className="overlay" onClick={()=>setModal(false)}><div className="dialog" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setModal(false)}><X/></button><h2>Новая операция</h2><p>Запишите доход или расход</p><div className="toggle"><button className={type==='expense'?'on':''} onClick={()=>setType('expense')}>Расход</button><button className={type==='income'?'on':''} onClick={()=>setType('income')}>Доход</button></div><input placeholder="Название операции" value={name} onChange={e=>setName(e.target.value)}/><input placeholder="Сумма, ₽" type="number" value={sum} onChange={e=>setSum(e.target.value)}/><button className="primary wide" onClick={add}>Сохранить</button></div></div>}</main>}
+
+import { useMemo, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, BarChart3, Home, Landmark, Plus, Search, Wallet, X, Repeat2, ListFilter } from 'lucide-react';
+
+type Transaction = {
+  id: number;
+  title: string;
+  category: string;
+  date: string;
+  amount: number;
+  type: 'income' | 'expense' | 'transfer';
+  account: string;
+};
+
+const initialTransactions: Transaction[] = [
+  { id: 1, title: 'Зарплата', category: 'Работа', date: 'Сегодня', amount: 185000, type: 'income', account: 'Альфа-Банк' },
+  { id: 2, title: 'Продукты', category: 'Покупки', date: 'Сегодня', amount: 2840, type: 'expense', account: 'Т-Банк' },
+  { id: 3, title: 'Такси', category: 'Транспорт', date: 'Вчера', amount: 640, type: 'expense', account: 'Т-Банк' },
+  { id: 4, title: 'На накопительный', category: 'Перевод', date: 'Вчера', amount: 15000, type: 'transfer', account: 'Сбербанк' },
+  { id: 5, title: 'Кэшбэк', category: 'Бонусы', date: '1 дек', amount: 1240, type: 'income', account: 'Т-Банк' },
+];
+
+const accounts = [
+  { bank: 'Альфа-Банк', ending: '4821', balance: 124500, mark: 'А' },
+  { bank: 'Т-Банк', ending: '1093', balance: 86240, mark: 'Т' },
+  { bank: 'Сбербанк', ending: '7750', balance: 215800, mark: 'С' },
+  { bank: 'Яндекс Банк', ending: '3402', balance: 56110, mark: 'Я' },
+];
+
+const money = (value: number) =>
+  new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value);
+
+const tabs = [
+  { id: 'Обзор', icon: Home },
+  { id: 'Операции', icon: Repeat2 },
+  { id: 'Счета', icon: Wallet },
+  { id: 'Бюджет', icon: BarChart3 },
+];
+
+export default function HomePage() {
+  const [transactions, setTransactions] = useState(initialTransactions);
+  const [activeTab, setActiveTab] = useState('Обзор');
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [kind, setKind] = useState<'income' | 'expense'>('expense');
+
+  const visibleTransactions = useMemo(
+    () => transactions.filter((item) => `${item.title} ${item.category} ${item.account}`.toLowerCase().includes(search.toLowerCase())),
+    [transactions, search],
+  );
+  const income = transactions.filter((item) => item.type === 'income').reduce((total, item) => total + item.amount, 0);
+  const expenses = transactions.filter((item) => item.type === 'expense').reduce((total, item) => total + item.amount, 0);
+
+  function addTransaction() {
+    if (!title.trim() || !Number(amount)) return;
+    setTransactions([{ id: Date.now(), title: title.trim(), category: kind === 'income' ? 'Доход' : 'Расход', date: 'Сегодня', amount: Number(amount), type: kind, account: 'Наличные' }, ...transactions]);
+    setTitle('');
+    setAmount('');
+    setModalOpen(false);
+  }
+
+  function transactionList(items: Transaction[]) {
+    if (items.length === 0) return <p className="empty">Операций пока нет</p>;
+    return items.map((item) => (
+      <div className="transaction" key={item.id}>
+        <div className={`transactionIcon ${item.type}`}>
+          {item.type === 'income' ? <ArrowDownLeft size={18} /> : item.type === 'transfer' ? <Repeat2 size={17} /> : <ArrowUpRight size={18} />}
+        </div>
+        <div className="transactionInfo">
+          <strong>{item.title}</strong>
+          <span>{item.category} <i>·</i> {item.date}</span>
+        </div>
+        <strong className={`amount ${item.type}`}>{item.type === 'income' ? '+' : item.type === 'expense' ? '−' : ''}{money(item.amount)}</strong>
+        <button className="remove" aria-label="Удалить операцию" onClick={() => setTransactions(transactions.filter((entry) => entry.id !== item.id))}><X size={15} /></button>
+      </div>
+    ));
+  }
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <a className="brand" href="#" aria-label="Копилка"><span>₽</span><b>копилка</b></a>
+        <button className="profile" aria-label="Профиль"><span>А</span></button>
+      </header>
+
+      <section className="content">
+        {activeTab === 'Обзор' && <>
+          <div className="greeting"><span>ЛИЧНЫЕ ФИНАНСЫ · ДЕКАБРЬ</span><h1>Ваши деньги</h1></div>
+          <article className="balanceCard">
+            <div className="balanceLabel"><span>Общий баланс</span><span className="liveDot" /></div>
+            <strong>{money(482650)}</strong>
+            <div className="balanceFoot"><span>На 4 счетах</span><span className="balanceChange">+8,4% за месяц</span></div>
+          </article>
+          <div className="monthTotals">
+            <article><span className="metricIcon income"><ArrowDownLeft size={17} /></span><small>Доходы</small><strong>{money(income)}</strong></article>
+            <article><span className="metricIcon expense"><ArrowUpRight size={17} /></span><small>Расходы</small><strong>{money(expenses)}</strong></article>
+          </div>
+          <div className="sectionHeading"><div><h2>Последние операции</h2><p>Движение денег по счетам</p></div><button onClick={() => setActiveTab('Операции')}>Все</button></div>
+          <section className="card transactionCard">{transactionList(transactions.slice(0, 4))}</section>
+          <div className="sectionHeading accountHeading"><div><h2>Счета</h2><p>Все деньги в одном месте</p></div><button onClick={() => setActiveTab('Счета')}>Все</button></div>
+          <section className="card accountSummary"><div className="bankMarks">{accounts.map((account) => <span key={account.bank}>{account.mark}</span>)}</div><b>4 банка</b><span>{money(482650)}</span></section>
+        </>}
+
+        {activeTab === 'Операции' && <>
+          <div className="greeting"><span>ИСТОРИЯ ДВИЖЕНИЙ</span><h1>Операции</h1></div>
+          <label className="search"><Search size={17} /><input placeholder="Найти операцию" value={search} onChange={(event) => setSearch(event.target.value)} /><ListFilter size={17} /></label>
+          <section className="card fullList">{transactionList(visibleTransactions)}</section>
+        </>}
+
+        {activeTab === 'Счета' && <>
+          <div className="greeting"><span>4 СЧЁТА</span><h1>Мои счета</h1></div>
+          <article className="balanceCard compactBalance"><div className="balanceLabel"><span>Всего на счетах</span><Wallet size={18} /></div><strong>{money(482650)}</strong></article>
+          <section className="card accountList">{accounts.map((account) => <div className="accountRow" key={account.bank}><span className="bankMark">{account.mark}</span><div><strong>{account.bank}</strong><small>Счёт ·· {account.ending}</small></div><b>{money(account.balance)}</b></div>)}</section>
+          <button className="outlineAction" onClick={() => setModalOpen(true)}><Plus size={17} /> Добавить счёт</button>
+        </>}
+
+        {activeTab === 'Бюджет' && <>
+          <div className="greeting"><span>ПЛАН НА ДЕКАБРЬ</span><h1>Бюджет</h1></div>
+          <section className="card budgetCard"><div className="budgetIntro"><span className="metricIcon expense"><BarChart3 size={17} /></span><div><small>Расходы за месяц</small><strong>{money(expenses)}</strong></div></div><div className="progressTrack"><span style={{ width: '38%' }} /></div><div className="budgetFoot"><span>Потрачено из 120 000 ₽</span><b>38%</b></div></section>
+          <div className="sectionHeading"><div><h2>По категориям</h2><p>Расходы в этом месяце</p></div></div>
+          <section className="card categoryCard"><div><span>Продукты</span><b>2 840 ₽</b></div><div><span>Транспорт</span><b>640 ₽</b></div></section>
+        </>}
+      </section>
+
+      <nav className="bottomNav" aria-label="Основная навигация">{tabs.map(({ id, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setSearch(''); }} className={activeTab === id ? 'active' : ''}><Icon size={20} /><span>{id}</span></button>)}</nav>
+      <button className="addButton" onClick={() => setModalOpen(true)} aria-label="Добавить операцию"><Plus size={23} /></button>
+
+      {modalOpen && <div className="overlay" onClick={() => setModalOpen(false)}><div className="dialog" onClick={(event) => event.stopPropagation()}>
+        <button className="close" onClick={() => setModalOpen(false)} aria-label="Закрыть"><X size={20} /></button>
+        <span className="dialogEyebrow">НОВАЯ ЗАПИСЬ</span><h2>Добавить операцию</h2>
+        <div className="typeSwitch"><button className={kind === 'expense' ? 'selected' : ''} onClick={() => setKind('expense')}>Расход</button><button className={kind === 'income' ? 'selected' : ''} onClick={() => setKind('income')}>Доход</button></div>
+        <label className="fieldLabel">Название<input autoFocus placeholder="Например, продукты" value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label className="fieldLabel">Сумма, ₽<input type="number" inputMode="decimal" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+        <button className="saveButton" onClick={addTransaction}>Сохранить</button>
+      </div></div>}
+      <p className="demoNote"><Landmark size={13} /> Демо-данные · подключение банков появится позже</p>
+    </main>
+  );
+}
