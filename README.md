@@ -1,47 +1,20 @@
-# Personal Finance — Telegram Mini App prototype
+# Копилка — персональные финансы
 
-Responsive Next.js prototype for a personal finance Telegram Mini App.
+Веб-приложение на Next.js для личных счетов, операций, кредитов, бюджетов и прогноза денег.
 
-## Quick local preview (Mac)
+## Облачное хранение
 
-Requirements: Node.js 20 or newer.
+Приложение использует Supabase Auth по почте и паролю и сохраняет состояние пользователя в `public.pfm_user_data`. В строке хранится только один аккаунт владельца; Row Level Security разрешает доступ только к строке, где `user_id` совпадает с текущим `auth.uid()`.
 
-```bash
+Клиентское приложение использует только publishable API key. Ключ `service_role` в браузер не помещать. Для восстановления предусмотрен экспорт и импорт JSON из профиля.
+
+Для подтверждения почты адрес страницы приложения должен быть добавлен в Supabase → Authentication → URL Configuration → Redirect URLs. Адрес Pages: `https://koolesoo.github.io/pfm/`; локальная разработка использует текущий адрес `localhost`.
+
+## Запуск
+
+```sh
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
-
-Changes are saved in this browser only (`localStorage`). Demo data only; no bank connections or backend are connected.
-
-## Publish a temporary preview with GitHub Pages
-
-This project is configured for static export.
-
-1. Create a new **public** GitHub repository, for example `personal-finance-miniapp`.
-2. Upload the contents of this folder to the repository root (not the enclosing folder).
-3. Push the files to the `main` branch.
-4. In GitHub open **Settings → Pages** and set **Build and deployment → Source: GitHub Actions**.
-5. Open the **Actions** tab and wait for `Deploy static Mini App to GitHub Pages` to finish.
-6. GitHub will show the preview URL, usually `https://YOUR-USERNAME.github.io/personal-finance-miniapp/`.
-
-The GitHub Actions workflow builds the static site and deploys it automatically on every push to `main`.
-
-## Telegram Mini App
-
-GitHub Pages is suitable for a temporary visual preview in a browser. It can also host the static frontend over HTTPS, but it does **not** provide the backend, database, secure personal authentication, or bank integrations. Before connecting real financial data, deploy the API separately and validate Telegram `initData` server-side.
-
-## Included
-
-- Overview dashboard with sample balances and monthly totals
-- Accounts for Alfa-Bank, T-Bank, Sberbank and Yandex Bank
-- Transaction list with search and type filters
-- Create, edit and delete manual transactions
-- Manual account reconciliation with a separately displayed adjustment
-- Telegram WebApp initialization (`ready()` / `expand()`)
-- Local browser persistence
-
-## Limitations
-
-All financial data is demo data. Changes are saved only in the current browser's `localStorage`; they do not sync across devices. No backend, PostgreSQL, bank API, authentication, audit log, or cross-device sync is connected yet.
+Сборка GitHub Pages запускается workflow в `.github/workflows/deploy.yml`.
