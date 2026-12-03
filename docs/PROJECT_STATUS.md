@@ -37,7 +37,7 @@
 
 ## CI / проверка
 
-- Последний подтверждённый Pages build и deploy: успешны, [run 47117255890](https://github.com/koolesoo/pfm/actions/runs/47117255890), commit `c5ee694acaece7ee4e0a2a394ac11d332cefc299`. Текущие UX-изменения ожидают публикации.
+- Последний подтверждённый Pages build и deploy: успешны, [run 47205356620](https://github.com/koolesoo/pfm/actions/runs/47205356620), commit `b369ce681793e71c3d4b3bae3a5291513697f5a2`. Он включает обновление импорта выписок, подсказок категорий, графика, зарплатных начислений и очистки данных.
 - `npx tsc --noEmit` прошёл локально.
 - Локальная сборка недоступна на установленном Node.js 19.2.0; Next.js требует Node.js 19.8+ или 20+. GitHub Actions выполнил сборку и публикацию.
 
