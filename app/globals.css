@@ -161,3 +161,6 @@ small,.hint,.demoNote,.dynamics>span,.dialogEyebrow,.greeting>span,.pageTitle>di
 .loanBlock>.debtRow>.pf-ico{grid-column:1;grid-row:1}
 .trackingNote{display:block;color:#888;padding-top:5px}
 @media(max-width:520px){.loanBlock>.debtRow{grid-template-columns:30px minmax(0,1fr) auto auto auto;gap:5px}.loanBlock>.debtRow>.pf-txt{grid-column:2/6}.loanBlock>.debtRow>.pf-ico{grid-row:1}.loanBlock>.debtRow> b{grid-column:5;grid-row:2}.loanBlock>.debtRow>.mini{grid-row:2}.loanBlock>.debtRow>.mini:nth-last-child(2){font-size:10px;padding:5px}.monthTotals article{padding-bottom:70px}.expectedCaption{font-size:10px!important}}
+
+.chartCard svg{height:248px}.chartCard .balanceAxisLabel{font-family:'Styrene A',sans-serif;font-size:10px;fill:#777;text-anchor:end}.operationQuickAdd{display:flex;gap:6px}.operationQuickAdd .softButton{padding:9px 10px}
+@media(max-width:390px){.pageTitle:has(.operationQuickAdd){align-items:flex-start;gap:6px}.operationQuickAdd{gap:4px}.operationQuickAdd .softButton{font-size:10px;padding:8px 7px}.chartCard svg{height:242px}}
