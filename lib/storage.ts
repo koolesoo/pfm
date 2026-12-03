@@ -13,6 +13,7 @@ type PersistedShape = {
   audit: unknown[];
   salary: unknown[];
   trackingStart: string;
+  transferAliases: Record<string, string>;
 };
 
 let opening: Promise<IDBDatabase> | undefined;
@@ -73,7 +74,7 @@ export async function saveDatabase<T extends PersistedShape>(data: T): Promise<v
     for (const row of rows) store.put(row);
   }
   tx.objectStore('meta').put({ key: 'initialized', savedAt: new Date().toISOString() });
-  tx.objectStore('meta').put({ key: 'app-state', trackingStart: data.trackingStart });
+  tx.objectStore('meta').put({ key: 'app-state', trackingStart: data.trackingStart, transferAliases: data.transferAliases || {} });
   await done;
 }
 
@@ -83,7 +84,7 @@ export async function loadDatabase<T extends PersistedShape>(fallback: T): Promi
   const checkDone = transactionDone(check);
   const [initialized, appState] = await Promise.all([
     requestResult(check.objectStore('meta').get('initialized')),
-    requestResult<{key:string;trackingStart?:string}|undefined>(check.objectStore('meta').get('app-state')),
+    requestResult<{key:string;trackingStart?:string;transferAliases?:Record<string,string>}|undefined>(check.objectStore('meta').get('app-state')),
   ]);
   await checkDone;
 
@@ -116,6 +117,7 @@ export async function loadDatabase<T extends PersistedShape>(fallback: T): Promi
     audit: values[6],
     salary: values[7] || [],
     trackingStart: appState?.trackingStart || fallback.trackingStart,
+    transferAliases: appState?.transferAliases || fallback.transferAliases || {},
   } as T;
 }
 
