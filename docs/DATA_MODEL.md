@@ -27,9 +27,11 @@
 
 ### Транзакция `Tx`
 
-`id`, `date` (`YYYY-MM-DD`), `name`, `category`, `kind`, `amount`, `account`; дополнительные поля: `to`, `debt`, `personalDebt`, `principal`, `interest`, `fee`, `memo`.
+`id`, `date` (`YYYY-MM-DD`), `name`, `category`, `kind`, `amount`, `account`; дополнительные поля: `to`, `debt`, `personalDebt`, `principal`, `interest`, `fee`, `memo`, `importFiles[]`, `importKeys[]`.
 
 Виды: `income`, `expense`, `transfer`, `payment`, `adjustment`. Переводы имеют счёт `account` источника и `to` получателя. Платёж по кредиту может ссылаться на `debt`; возврат частного долга — на `personalDebt`.
+
+Импортированные операции хранят имя исходного файла в `importFiles`; `importKeys` хранит устойчивые ключи строк выписки, чтобы повторная загрузка не добавляла операции повторно. Для связанного перевода между выписками карта и накопительный счёт могут ссылаться на оба имени файла и обе строки. Старые записи без этих полей допустимы.
 
 ### Банковский кредит `Debt`
 
