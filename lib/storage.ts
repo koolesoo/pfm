@@ -12,6 +12,7 @@ type PersistedShape = {
   budgets: unknown[];
   audit: unknown[];
   salary: unknown[];
+  trackingStart: string;
 };
 
 let opening: Promise<IDBDatabase> | undefined;
@@ -72,6 +73,7 @@ export async function saveDatabase<T extends PersistedShape>(data: T): Promise<v
     for (const row of rows) store.put(row);
   }
   tx.objectStore('meta').put({ key: 'initialized', savedAt: new Date().toISOString() });
+  tx.objectStore('meta').put({ key: 'app-state', trackingStart: data.trackingStart });
   await done;
 }
 
@@ -79,7 +81,10 @@ export async function loadDatabase<T extends PersistedShape>(fallback: T): Promi
   const db = await openDatabase();
   const check = db.transaction('meta', 'readonly');
   const checkDone = transactionDone(check);
-  const initialized = await requestResult(check.objectStore('meta').get('initialized'));
+  const [initialized, appState] = await Promise.all([
+    requestResult(check.objectStore('meta').get('initialized')),
+    requestResult<{key:string;trackingStart?:string}|undefined>(check.objectStore('meta').get('app-state')),
+  ]);
   await checkDone;
 
   if (!initialized) {
@@ -110,6 +115,7 @@ export async function loadDatabase<T extends PersistedShape>(fallback: T): Promi
     budgets: values[5],
     audit: values[6],
     salary: values[7] || [],
+    trackingStart: appState?.trackingStart || fallback.trackingStart,
   } as T;
 }
 
