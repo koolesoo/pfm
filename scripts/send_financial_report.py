@@ -3,7 +3,7 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 def required(name):
     value = os.environ.get(name, "").strip()
@@ -56,7 +56,9 @@ def main():
         elif kind == "transfer":
             if account in balances: balances[account] -= amount
             target = item.get("to")
-            if target in balances: balances[target] += amount
+            if target in balances:
+                target_kind = next((a.get("kind") for a in accounts if a["id"] == target), "")
+                balances[target] += -amount if target_kind == "credit" else amount
 
     cash = sum(balances.get(a["id"], 0) for a in accounts if a.get("kind") != "credit")
     card_debt = sum(max(0, balances.get(a["id"], 0)) for a in accounts if a.get("kind") == "credit")
@@ -69,7 +71,15 @@ def main():
     personal = sum(max(0, float(d.get("amount", 0) or 0) - float(d.get("paidPrincipal", 0) or 0)) for d in db.get("personalDebts", []))
     for account in accounts:
         if account.get("kind") == "credit" and float(account.get("creditPayment", 0) or 0) > 0:
-            due_30 += float(account["creditPayment"])
+            day = int(account.get("creditPaymentDay") or 1)
+            for offset in range(2):
+                month_index = today.month - 1 + offset
+                year, month = today.year + month_index // 12, month_index % 12 + 1
+                last_day = (date(year + (month == 12), 1 if month == 12 else month + 1, 1) - timedelta(days=1)).day
+                due_date = date(year, month, min(day, last_day))
+                if today < due_date <= today + timedelta(days=30):
+                    due_30 += float(account["creditPayment"])
+                    break
 
     month_tx = [t for t in tx if month_start <= t.get("date", "") <= today.isoformat()]
     income = sum(float(t.get("amount", 0) or 0) for t in month_tx if t.get("kind") == "income")
